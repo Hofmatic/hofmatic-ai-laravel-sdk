@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://docs.hofmatic.com/">
+  <a href="https://docs.hofmatic.com/hofmatic-ai/laravel-sdk">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hofmatic-wordmark-paper.svg">
       <img src="docs/assets/hofmatic-wordmark-ink.png" width="188" alt="Hofmatic">
@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <a href="docs/quickstart.md"><strong>Quickstart</strong></a> &nbsp;·&nbsp;
-  <a href="#handleiding">SDK-handleiding</a> &nbsp;·&nbsp;
-  <a href="https://docs.hofmatic.com/">Hofmatic Docs</a>
+  <a href="https://docs.hofmatic.com/hofmatic-ai/laravel-sdk"><strong>Hofmatic Docs</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/Hofmatic/hofmatic-ai-laravel-sdk/blob/main/docs/quickstart.md">GitHub-quickstart</a> &nbsp;·&nbsp;
+  <a href="#handleiding">Inhoud</a>
 </p>
 
 <p align="center">
@@ -26,10 +26,9 @@
 
 ## Installatie
 
-Voer beide opdrachten uit in de hoofdmap van je Laravel-project. Composer haalt de nieuwste compatibele stabiele versie op uit de GitHub-repository.
+Installeer de SDK via [Packagist](https://packagist.org/packages/hofmatic/ai-laravel) in de hoofdmap van je Laravel 13-project. Je hebt PHP `^8.4` nodig.
 
 ```shell
-composer config repositories.hofmatic-ai vcs https://github.com/Hofmatic/hofmatic-ai-laravel-sdk.git
 composer require hofmatic/ai-laravel
 ```
 
@@ -46,16 +45,17 @@ HOFMATIC_AI_URL=https://voorbeeld.hofmaticapp.com
 HOFMATIC_AI_KEY=vervang-door-je-sleutel
 ```
 
-De SDK voegt `/api/v1` toe. Controleer het installatie-ID, de omgeving en de rechten zonder een modelopdracht te starten.
+De SDK voegt `/api/v1` toe. Controleer het installatie-ID, de omgeving en de rechten met het volgende commando. Deze controle kost geen AI-tegoed.
 
 ```shell
-php artisan config:clear
 php artisan hofmatic:check
 ```
 
+Zie je lokaal nog de oude instellingen? Voer dan `php artisan config:clear` uit en probeer het opnieuw.
+
 ## Eerste opdracht
 
-Met `startTask()` zet je een opdracht klaar. Met `task()` controleer je later de status. Je kunt beide voorbeelden in dezelfde Tinker-sessie uitvoeren.
+Met `startTask()` zet je een opdracht klaar. Met `task()` controleer je later de status. Start bijvoorbeeld `php artisan tinker` en voer beide voorbeelden in dezelfde sessie uit.
 
 > Een modelopdracht kan AI-tegoed verbruiken.
 
@@ -188,4 +188,4 @@ De naam Hofmatic en de logo’s in `docs/assets/` vallen buiten de MIT-licentie.
 
 ---
 
-[Hofmatic Docs](https://docs.hofmatic.com/) · [Configuratiebestand](config/hofmatic-ai.php) · [REST-voorbeeld](examples/rest-context.md) · [Pakketdefinitie](composer.json)
+[Hofmatic Docs](https://docs.hofmatic.com/hofmatic-ai/laravel-sdk) · [Configuratiebestand](config/hofmatic-ai.php) · [REST-voorbeeld](examples/rest-context.md) · [Pakketdefinitie](composer.json)

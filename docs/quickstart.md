@@ -4,36 +4,32 @@
 
 Met de HofmaticAI Laravel SDK start je vanuit je applicatie een AI-opdracht, volg je de voortgang en haal je het resultaat op.
 
-## Wat je nodig hebt
+## Installeren via Composer
 
-Je hebt Laravel 13, PHP ^8.4 en Composer nodig. Gebruik het installatieadres en een API-sleutel met tasks:write, tasks:read en results:read uit het Hofmatic klantenpaneel.
-
-## Installeren via GitHub
-
-Voer deze opdrachten uit in de hoofdmap van je Laravel-project. Composer voegt de GitHub-repository toe aan `composer.json` en kiest de nieuwste stabiele versie van `hofmatic/ai-laravel` die bij je project past.
+Gebruik Laravel 13 en PHP `^8.4`. Voer dit commando uit in de hoofdmap van je Laravel-project. Composer haalt de SDK op via Packagist.
 
 ```shell
-composer config repositories.hofmatic-ai vcs https://github.com/Hofmatic/hofmatic-ai-laravel-sdk.git
 composer require hofmatic/ai-laravel
 ```
 
-> Laravel registreert de serviceprovider automatisch. Controleer de geïnstalleerde versie met composer show hofmatic/ai-laravel. Neem composer.lock op in je versiebeheer zodat je in elke omgeving dezelfde versie gebruikt.
+> Laravel registreert de serviceprovider automatisch. Controleer de geïnstalleerde versie met `composer show hofmatic/ai-laravel` en neem `composer.lock` op in je versiebeheer.
 
-## Je installatie configureren
+## Je API-sleutel instellen
 
-Zet beide waarden in de serveromgeving of in je lokale .env. Vervang de voorbeeldwaarden. De SDK voegt /api/v1 en de Authorization-header toe.
+Open je HofmaticAI-abonnement in het Hofmatic klantenpaneel. Kopieer het installatieadres en maak onder API-koppelingen een sleutel met `tasks:write`, `tasks:read` en `results:read`. Stel beide waarden in op de server of in je lokale `.env`. De SDK voegt `/api/v1` en de autorisatieheader toe.
 
 ```dotenv
 HOFMATIC_AI_URL=https://voorbeeld.hofmaticapp.com
 HOFMATIC_AI_KEY=vervang-door-je-sleutel
 ```
 
+> De sleutel is één keer zichtbaar. Bewaar hem buiten je repository en je frontend.
+
 ## De verbinding testen
 
-Controleer de omgeving en de rechten in de uitvoer. Deze controle gebruikt geen AI-tegoed.
+Voer dit commando uit en controleer de omgeving en de drie rechten in de uitvoer. De controle kost geen AI-tegoed. Zie je lokaal nog de oude instellingen? Voer dan `php artisan config:clear` uit en probeer het opnieuw.
 
 ```shell
-php artisan config:clear
 php artisan hofmatic:check
 ```
 
@@ -41,7 +37,7 @@ php artisan hofmatic:check
 
 ## Een opdracht starten
 
-Voer dit PHP-voorbeeld uit in je Laravel-applicatie, bijvoorbeeld in een sessie met php artisan tinker. Gebruik voor elke nieuwe opdracht een eigen referentie en idempotentiesleutel. Bewaar het teruggegeven taak-ID.
+Start bijvoorbeeld `php artisan tinker` in je projectmap. Voer het PHP-voorbeeld één keer uit en houd de sessie open. Gebruik voor elke nieuwe opdracht een eigen referentie en idempotentiesleutel.
 
 ```php
 use Hofmatic\AI\Client;
@@ -59,7 +55,7 @@ $taskId = $task->id;
 
 ## Het antwoord ophalen
 
-Gebruik in dezelfde sessie het taak-ID. Krijg je queued of running terug? Voer dan na enkele seconden alleen dit blok opnieuw uit. Bij completed bevat output het antwoord en vind je eventuele open vragen in openPoints.
+Voer dit blok in dezelfde sessie uit. Bij `queued` of `running` wacht je enkele seconden en herhaal je alleen dit blok. Bij `completed` bevat `output` het antwoord en staan eventuele open vragen in `openPoints`.
 
 ```php
 $task = $client->task($taskId);
