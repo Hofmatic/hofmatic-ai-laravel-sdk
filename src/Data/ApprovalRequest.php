@@ -24,9 +24,10 @@ final readonly class ApprovalRequest
         public ?string $sourceVersion,
         public ?string $sourceLabel,
         public ?string $moduleRef,
+        public ?TaskSnapshot $ready = null,
     ) {}
 
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, ?TaskSnapshot $ready = null): self
     {
         return new self(
             Fields::text($data, 'id'),
@@ -44,6 +45,7 @@ final readonly class ApprovalRequest
             Fields::optionalText($data, 'source_version'),
             Fields::optionalText($data, 'source_label'),
             Fields::optionalText($data, 'module_ref'),
+            $ready,
         );
     }
 }

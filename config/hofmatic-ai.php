@@ -1,6 +1,19 @@
 <?php
 
 return [
+    'chat_enabled' => (bool) env('HOFMATIC_AI_CHAT', false),
+    'chat_path' => env('HOFMATIC_AI_CHAT_PATH', 'hofmatic-ai'),
+    'chat_guard' => env('HOFMATIC_AI_CHAT_GUARD'),
+    'chat_middleware' => [],
+    'chat_name' => env('HOFMATIC_AI_CHAT_NAME', 'HofmaticAI'),
+    'chat_history_days' => 30,
+    'issuer' => env('HOFMATIC_AI_ISSUER'),
+    'instance_id' => env('HOFMATIC_AI_INSTANCE'),
+    'environment' => env('HOFMATIC_AI_ENVIRONMENT'),
+    'connection_id' => env('HOFMATIC_AI_CONNECTION'),
+    'organization_ref' => env('HOFMATIC_AI_ORGANIZATION'),
+    'approval_private_key' => env('HOFMATIC_AI_APPROVAL_PRIVATE_KEY'),
+    'pdftotext' => env('HOFMATIC_AI_PDFTOTEXT', 'pdftotext'),
     'url' => env('HOFMATIC_AI_URL'),
     'key' => env('HOFMATIC_AI_KEY'),
     'worker_key' => env('HOFMATIC_AI_WORKER_KEY'),

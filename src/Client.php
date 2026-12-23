@@ -12,9 +12,12 @@ use Hofmatic\AI\Data\DocumentRequest;
 use Hofmatic\AI\Data\Task;
 use Hofmatic\AI\Data\TaskRequest;
 use Hofmatic\AI\Data\TaskResult;
+use Hofmatic\AI\Data\TaskSnapshot;
+use Hofmatic\AI\Data\Fields;
 use Hofmatic\AI\Exceptions\ApiException;
 use Hofmatic\AI\Exceptions\ProtocolException;
 use Hofmatic\AI\Exceptions\TransportException;
+use Hofmatic\AI\Tools\ToolCall;
 use Hofmatic\AI\Tools\ToolDefinition;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
@@ -45,6 +48,36 @@ final class Client
     public function get(string $path, array $query = []): array
     {
         return $this->getPage($path, $query)['data'];
+    }
+
+    /** Read one prepared source with the worker key while this tool call is claimed. */
+    public function publicSource(ToolCall $call, int $index): array
+    {
+        if ($index < 0 || $index > 7) {
+            throw new InvalidArgumentException('Invalid source index.');
+        }
+        $data = $this->get('tool-calls/'.self::segment($call->id), [
+            'public_item' => $index, 'claim_id' => $call->claimId,
+        ]);
+        if (($data['id'] ?? null) !== $call->id || ($data['index'] ?? null) !== $index
+            || ! is_array($item = $data['item'] ?? null)) {
+            throw new ProtocolException('Unexpected source response.');
+        }
+        if (isset($item['document'])) {
+            $content = $item['content'] ?? null;
+            $pages = $item['page_text'] ?? null;
+            if (! is_string($content) || strlen($content) > 11184812
+                || ! is_string($bytes = base64_decode($content, true)) || strlen($bytes) > 8388608
+                || ! str_starts_with($bytes, '%PDF-') || hash('sha256', $bytes) !== $item['document']
+                || ! is_array($pages) || ! array_is_list($pages) || ! $pages || count($pages) > 100
+                || count($pages) !== ($item['pages'] ?? null) || array_filter($pages, fn ($page) => ! is_string($page))
+                || trim(implode('', $pages)) === '') {
+                throw new ProtocolException('Invalid source document.');
+            }
+            $item['content'] = $bytes;
+        }
+
+        return $item;
     }
 
     /** @return array{data: array, meta: array} */
@@ -83,6 +116,43 @@ final class Client
         return Task::fromArray($this->get('tasks/'.self::segment($id)));
     }
 
+    public function snapshot(string $id, #[SensitiveParameter] DecisionProof $progress,
+        #[SensitiveParameter] DecisionProof $approvals): TaskSnapshot
+    {
+        $url = $this->url('tasks/'.self::segment($id));
+        $response = $this->send(fn (PendingRequest $request) => $request
+            ->withHeader('X-Hofmatic-Approvals-Proof', $approvals->header())->get($url), proof: $progress);
+        return self::readSnapshot($id, $this->envelope($response)['data']);
+    }
+
+    private static function readSnapshot(string $id, array $data): TaskSnapshot
+    {
+        $task = Task::fromArray($data);
+        if ($task->id !== $id) {
+            throw new ProtocolException('Unexpected task in snapshot.');
+        }
+        // A server without combined reads returns only the public task shape.
+        // Never downgrade a denied request or a malformed personal response.
+        if (! array_key_exists('snapshot', $data)) {
+            return new TaskSnapshot($task, null, null);
+        }
+        $snapshot = $data['snapshot'];
+        if (! is_array($snapshot['progress'] ?? null) || ! is_array($snapshot['approvals'] ?? null)
+            || ! array_is_list($snapshot['approvals'])) {
+            throw new ProtocolException('HofmaticAI returned an incomplete snapshot.');
+        }
+        $items = [];
+        foreach ($snapshot['approvals'] as $entry) {
+            $item = ApprovalRequest::fromArray($entry);
+            if ($item->taskId !== $id || isset($items[$item->id])) {
+                throw new ProtocolException('Unexpected approval in snapshot.');
+            }
+            $items[$item->id] = $item;
+        }
+
+        return new TaskSnapshot($task, self::checkedProgress($snapshot['progress']), array_values($items));
+    }
+
     public function cancelTask(string $id, string $idempotencyKey, #[SensitiveParameter] ?DecisionProof $proof = null): Task
     {
         return Task::fromArray($this->post('tasks/'.self::segment($id).'/cancel', $proof?->toArray() ?? [], $idempotencyKey));
@@ -96,7 +166,11 @@ final class Client
     /** @return array{revision: int, binding: string, prompt: ?array, tool?: array} */
     public function progress(string $taskId, #[SensitiveParameter] DecisionProof $proof): array
     {
-        $progress = $this->getPersonal('task-progress/'.self::segment($taskId), $proof);
+        return self::checkedProgress($this->getPersonal('task-progress/'.self::segment($taskId), $proof));
+    }
+
+    private static function checkedProgress(array $progress): array
+    {
         if (! is_int($progress['revision'] ?? null) || $progress['revision'] < 1
             || ! is_string($progress['binding'] ?? null) || preg_match('/\A[a-f0-9]{64}\z/', $progress['binding']) !== 1
             || ! array_key_exists('prompt', $progress) || ($progress['prompt'] !== null && ! is_array($progress['prompt']))) {
@@ -153,9 +227,25 @@ final class Client
         return ApprovalRequest::fromArray($this->post('approval-requests/'.self::segment($id).'/decide', $proof->toArray(), $idempotencyKey));
     }
 
-    public function acknowledgeDecision(string $id, #[SensitiveParameter] DecisionProof $proof, string $idempotencyKey): ApprovalRequest
+    public function acknowledgeDecision(string $id, #[SensitiveParameter] DecisionProof $proof, string $idempotencyKey,
+        #[SensitiveParameter] ?DecisionProof $progress = null): ApprovalRequest
     {
-        return ApprovalRequest::fromArray($this->post('approval-requests/'.self::segment($id).'/acknowledge', $proof->toArray(), $idempotencyKey));
+        $url = $this->url('approval-requests/'.self::segment($id).'/acknowledge');
+        $response = $this->send(fn (PendingRequest $request) => $request->post($url, $proof->toArray()),
+            $idempotencyKey, proof: $progress);
+        $data = $this->envelope($response)['data'];
+        $ready = null;
+        if (array_key_exists('ready', $data)) {
+            $ready = self::readSnapshot(Fields::text($data, 'task_id'), Fields::array($data, 'ready'));
+            if (! $progress || ($data['id'] ?? null) !== $id || ($data['status'] ?? null) !== 'approved'
+                || ! in_array($data['decision'] ?? null, ['allow_once', 'allow_always'], true)
+                || $ready->progress === null || isset($ready->progress['read_group'])
+                || $ready->task->status !== 'waiting_for_tool' || $ready->task->step === null) {
+                throw new ProtocolException('Unexpected worker step in decision receipt.');
+            }
+        }
+
+        return ApprovalRequest::fromArray($data, $ready);
     }
 
     public function permissions(#[SensitiveParameter] DecisionProof $proof, array $query = []): array

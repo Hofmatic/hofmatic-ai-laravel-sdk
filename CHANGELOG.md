@@ -1,5 +1,18 @@
 # HofmaticAI Laravel SDK
 
+## 1.1.0 · 24 december 2026
+
+- De standaardchat ontdekt geregistreerde leestools, modelacties en voorstellen. Persoonlijke besluiten, workerafhandeling, bijlagen en bijsturen werken via de SDK. Zie [verbinding en rechten](docs/chat.md).
+
+- Optionele Laravel-chat met pagina, Blade-componenten, zoekbare gesprekken en afzonderlijke rechten voor chat en saldo. Zie [Chat in je applicatie](docs/chat.md).
+- Herbruikbare React-componenten voor producten met een eigen taak- en goedkeuringsstroom.
+
+- Een gereserveerde worker kan met `Client::publicSource()` een voorbereide openbare bron ophalen en de oorspronkelijke pdf controleren.
+
+- Eloquent-modellen aanmelden met `HasHofmaticAI` en `AiModel`. De SDK maakt leestools voor de bestaande worker.
+- Aanmaken, bewerken en eigen acties met `AiAction` na persoonlijke goedkeuring. Zie [Eloquent-modellen en acties](docs/modellen.md) voor de optionele migratie.
+- Met `php artisan hofmatic:discover` lokale suggesties bekijken.
+
 ## 1.0.0 · 19 december 2026
 
 Eerste versie voor Laravel 13, PHP `^8.4` en HofmaticAI API v1. De code en documentatie zijn beschikbaar onder de [MIT-licentie](LICENSE).

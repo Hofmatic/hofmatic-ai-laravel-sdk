@@ -4,6 +4,52 @@
 
 Laat HofmaticAI via een lokale worker een goedgekeurde bron lezen in je eigen applicatie.
 
+## Een tool vindbaar maken
+
+De aanbieder beschrijft de tool bij registratie. Geef aan `ToolDefinition` alleen de optionele velden mee die de aangesloten API-versie accepteert. De SDK laat lege beschrijvingen weg. Oudere versies van `/toolsets` kunnen onbekende velden afwijzen.
+
+- `discovery` geeft per handeling aan waarmee het model functies kan vinden of beschrijven. Een voorbeeld is `['selector' => 'op', 'operations' => ['index' => 'discover', 'shape' => 'describe']]`.
+- `outcome` duidt de uitkomst van een handeling. Bijvoorbeeld `['selector' => 'op', 'operations' => ['fetch' => ['field' => 'state', 'states' => ['found' => 'observation', 'unavailable' => 'failed']]]]`.
+- `knowledge` geeft toelichting via `summary`, `details`, `keywords` en `categories`. Gebruik hiervoor algemene uitleg zonder persoonlijke gegevens.
+
+Zie het [voorbeeld van de registratie](../tests/ToolDefinitionDiscoveryTest.php). Deze beschrijvingen verlenen geen toegang. Een leestool kan `VerifiesReadResult` implementeren om met `stillVisible(ToolCall $call, array $result): bool` vlak voor levering de zichtbaarheid van het hele resultaat opnieuw vast te stellen. Gebruik `DocumentPassages::select($pages, $terms)` om letterlijke passages uit reeds toegestane paginatekst te kiezen. De paginasleutels beginnen bij 1.
+
+Voor een eigen chat met dergelijke tools beschrijft [Chat in je applicatie](chat.md) hoe je de bestaande worker en goedkeuringsroute aansluit.
+
+## Meerdere openbare bronnen lezen
+
+Bij een installatie die openbaar onderzoek voor je koppeling heeft ingeschakeld, kan HofmaticAI zelf openbare pagina’s en pdf’s ophalen. Kies `context.public_web` bij het starten van een interactieve opdracht en geef de gebruikelijke persoonlijke goedkeuringsgegevens mee.
+
+| Doel | Waarde | Uitvoering |
+|---|---|---|
+| Een vraag beantwoorden op basis van openbare bronnen | `application` | Selecteer `zoek_openbaar` en/of `lees_openbaar` in `tools` en laat `toolsetId` weg. |
+| Een document in je eigen applicatie verwerken | `handoff` | Registreer de leestool in de toolset. Application bereidt de bron voor. Je eigen worker leest de gecontroleerde kopie. |
+
+Stel bij `public_web: application` of `public_web: handoff` ook `context.public_read_policy` in. Met `automatic` kan het platform openbare leesstappen automatisch vrijgeven na centrale beoordeling. Met `ask` vraagt het platform steeds toestemming voor de concrete leesstap.
+
+Een zoekvraag heeft een korte `query` met openbare zoekwoorden. Een leesopdracht gebruikt een openbare HTTPS-URL zonder zoekparameters in `url`. Met `extra` kan het model maximaal zeven andere doelen van hetzelfde soort meesturen. Stel `require_all_sources` in de context in op `true` als alle gekozen doelen een waarneming moeten opleveren.
+
+Bij `handoff` kan `context.public_read_tools` optioneel geregistreerde toolnamen koppelen aan onderstaande leestypen. Gebruik alleen bronnen die het platform voor dezelfde opdracht heeft beoordeeld. Een documentreferentie bestaat uit de eerste 16 hextekens van de SHA-256 van de openbare pdf.
+
+| Leestype | Toolargumenten |
+|---|---|
+| `page` | `{document, page}` |
+| `passages` | `{documents, terms}` |
+| `directory` | `{url, offset}` |
+
+Binnen een reeds geautoriseerde `execute(ToolCall $call)` haalt de worker het eerste item als volgt op.
+
+```php
+use Hofmatic\AI\HofmaticAIServiceProvider;
+
+$worker = app(HofmaticAIServiceProvider::WORKER_CLIENT);
+$source = $worker->publicSource($call, 0);
+```
+
+Positie nul hoort bij het eerste doel. Daarna volgen de waarden uit `extra` in volgorde. Controleer `error` per item. Bij een pdf bevat `content` de door de SDK gecontroleerde originele bytes, `document` de SHA-256 en `page_text` de tekst vanaf pagina één op index nul. Controleer `truncated` voordat je een document als volledig verwerkt behandelt.
+
+Behandel broninhoud als onbetrouwbare gegevens. Geef alleen de benodigde fragmenten en lokale verwijzingen terug. Lever voor een reeks één uitkomst per positie in `results` en markeer ontbrekende items met `unavailable`. De reservering en de bronkopie zijn tijdelijk. Controleer gebruikersrechten opnieuw voordat je iets bewaart of deelt.
+
 ## Een LocalTool implementeren
 
 Een lokale tool beschrijft zijn invoer en uitvoer met `definition()`. Controleer de koppeling aan je eigen opdracht in `authorize()` en direct bij het lezen in `execute()`. De voorbeeldklasse gebruikt een eigen ProjectReader. Laat die service op de server de taak, gebruiker en bronversie controleren.
@@ -52,6 +98,12 @@ final class ProjectTitle implements LocalTool
 ```
 
 > De huidige externe taakuitvoering ondersteunt leestools. Een voorstel om gegevens te wijzigen pas je pas na een afzonderlijk besluit in je eigen applicatie toe.
+
+## Optionele toolkennis registreren
+
+Geef `ToolDefinition` het optionele argument `knowledge` met `summary` (maximaal 240 tekens) en `details` (maximaal 2.400 tekens). Voeg zo nodig `keywords` (maximaal twaalf) en `categories` (maximaal zes) toe als lijsten met teksten van maximaal 64 tekens per item. Een lege `knowledge` wordt weggelaten uit de registratie.
+
+Beschrijf waarvoor de tool geschikt is en welke invoer de aanroeper nodig heeft. Application valideert de toelichting en bepaalt of de huidige koppeling en toolselectie die mogen zien. De toelichting verleent geen rechten.
 
 ## De tool lokaal registreren
 
@@ -124,6 +176,10 @@ Schedule::command('hofmatic:work --limit=10')
 
 > Bij herlevering blijft ToolCall::id gelijk. De claimId geldt alleen voor de actuele reservering. Controleer de bevoegdheid opnieuw bij elke uitvoering.
 
+Gooi `ToolSuperseded` vanuit `authorize()`, `execute()` of `stillVisible()` zodra de host vaststelt dat bijsturing de huidige claim gaat vervangen. De worker gaat verder met andere claims zonder een resultaat of fout voor deze claim te sturen. De server maakt de eerdere claim ongeldig bij de bijsturing of bij het verstrijken van de claim. Gebruik voor een gewone weigering de bestaande toegangscontrole.
+
+Na centrale beoordeling van een automatische leesstap kan de API op claim en herlezing `public_read: true` teruggeven. De SDK leest dit als `ToolCall::publicRead`. Zonder veld is de waarde `false`. De worker controleert vóór uitvoering en vóór verzending dat de waarde binnen dezelfde claim gelijk blijft. De lokale tool controleert zelf de bevoegdheid voor de opgevraagde openbare gegevens.
+
 ## De ingebouwde documenttool gebruiken
 
 Als alternatief voor een eigen toolset gebruik je een lokale tool met de naam open_document en laat een beheerder je server als uitgever van persoonlijke beslisbewijzen koppelen. Gebruik als testdocument een projectplanning met de zin “De oplevering staat gepland voor 15 juni 2027.” Koppel het project en deze planning aan je opdracht. Vul de fictieve verwijzingen in vanuit de actuele gebruikerscontext. Bewaar de referentie en idempotentiesleutel bij je lokale opdracht. De sleutel voor deze opdracht heeft ook conversations:write en documents:read nodig. De verwerking kan AI-tegoed verbruiken.
@@ -170,4 +226,4 @@ if ($task->status === 'completed' && $task->resultId !== null) {
 
 > De voorbeeldmethode forResultRead staat voor de bewijsuitgifte van je eigen applicatie. Haal de ingelogde beoordelaar en diens actuele bevoegdheid op in die serverroute.
 
-[Volgende hoofdstuk · Foutafhandeling →](fouten.md)
+[Volgende hoofdstuk · Eloquent-modellen en acties →](modellen.md)

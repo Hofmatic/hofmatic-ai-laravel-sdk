@@ -15,6 +15,34 @@ use PHPUnit\Framework\TestCase;
 
 final class ClientTest extends TestCase
 {
+    public function test_worker_reads_only_the_requested_item_and_checks_original_bytes(): void
+    {
+        $http = (new Factory)->preventStrayRequests();
+        $call = new \Hofmatic\AI\Tools\ToolCall('tool-1', 'task-1', 'a', 'b', 'lees_openbaar', '1',
+            'claim-1', [], new DateTimeImmutable('+1 minute'));
+        $bytes = "%PDF-1.6\n\x00\xff";
+        $item = ['document' => hash('sha256', $bytes), 'content' => base64_encode($bytes),
+            'pages' => 1, 'page_text' => ['Test']];
+        $data = ['id' => 'tool-1', 'index' => 0, 'item' => $item];
+        $http->fake(['https://test.example/api/v1/tool-calls/tool-1*' => $http->sequence()
+            ->push(['data' => $data])
+            ->push(['data' => ['index' => 1] + $data])
+            ->push(['data' => ['item' => ['document' => str_repeat('b', 64)] + $item] + $data])]);
+        $client = new Client($http, 'https://test.example/', 'worker-key');
+        self::assertSame($bytes, $client->publicSource($call, 0)['content']);
+        foreach (['wrong item', 'changed bytes'] as $error) {
+            try {
+                $client->publicSource($call, 0);
+                self::fail($error);
+            } catch (ProtocolException) {
+                self::addToAssertionCount(1);
+            }
+        }
+        $http->assertSentCount(3);
+        $http->assertSent(fn (Request $request) => $request['claim_id'] === 'claim-1'
+            && (string) $request['public_item'] === '0' && $request->hasHeader('Authorization', 'Bearer worker-key'));
+    }
+
     public function test_task_retries_preserve_identity_and_decode_typed_data(): void
     {
         $http = (new Factory)->preventStrayRequests();
@@ -120,6 +148,56 @@ final class ClientTest extends TestCase
         self::assertSame([], $write->header('X-Hofmatic-Person-Proof'));
         self::assertSame(['decision-1'], $write->header('Idempotency-Key'));
         self::assertSame(['proof' => ['payload' => 'cGF5bG9hZA==', 'signature' => 'c2lnbmF0dXJl']], $write->data());
+    }
+
+    public function test_acknowledgment_returns_the_released_step_only_with_a_separate_progress_proof(): void
+    {
+        $approval = [
+            'id' => 'approval-1', 'task_id' => 'task-1', 'kind' => 'access', 'operation' => 'read',
+            'status' => 'approved', 'version' => 3, 'binding' => 'binding-1', 'choices' => [],
+            'decision' => 'allow_once', 'expires_at' => '2026-12-19T12:30:00Z',
+            'ready' => ['id' => 'task-1', 'subject_ref' => 'subject', 'reference' => 'task-ref',
+                'status' => 'waiting_for_tool', 'step' => 0, 'created_at' => '2026-12-19T11:00:00Z',
+                'updated_at' => '2026-12-19T11:00:00Z', 'snapshot' => [
+                    'progress' => ['revision' => 1, 'binding' => str_repeat('a', 64), 'prompt' => null],
+                    'approvals' => [],
+                ]],
+        ];
+        $http = (new Factory)->preventStrayRequests();
+        $http->fakeSequence('https://test.example/api/v1/approval-requests/approval-1/acknowledge')
+            ->push(['data' => $approval])->push(['data' => array_replace_recursive($approval, ['ready' => ['id' => 'other']])]);
+        $client = new Client($http, 'https://test.example', 'test-key');
+        $proof = new DecisionProof('cGF5bG9hZA==', 'c2lnbmF0dXJl');
+        $read = new DecisionProof('cmV2aWV3', 'c2lnbmF0dXJl');
+        $receipt = $client->acknowledgeDecision('approval-1', $proof, 'acknowledge-1', $read);
+        self::assertSame(0, $receipt->ready->task->step);
+        $http->assertSentCount(1);
+        [[$sent]] = $http->recorded()->all();
+        self::assertSame([$read->header()], $sent->header('X-Hofmatic-Person-Proof'));
+        self::assertSame($proof->toArray(), $sent->data());
+        $this->expectException(Hofmatic\AI\Exceptions\ProtocolException::class);
+        $client->acknowledgeDecision('approval-1', $proof, 'acknowledge-1', $read);
+    }
+
+    public function test_task_snapshot_sends_both_proofs_once_and_rejects_an_incomplete_response(): void
+    {
+        $task = ['id' => 'task-1', 'subject_ref' => 'subject', 'reference' => 'task-ref',
+            'status' => 'queued', 'created_at' => '2026-12-19T11:00:00Z', 'updated_at' => '2026-12-19T11:00:00Z'];
+        $progress = ['revision' => 1, 'binding' => str_repeat('a', 64), 'prompt' => null];
+        $http = (new Factory)->preventStrayRequests();
+        $http->fakeSequence('https://test.example/api/v1/tasks/task-1')
+            ->push(['data' => $task + ['snapshot' => ['progress' => $progress, 'approvals' => []]]])
+            ->push(['data' => $task + ['snapshot' => ['progress' => $progress]]]);
+        $client = new Client($http, 'https://test.example', 'test-key');
+        $first = new DecisionProof('cGF5bG9hZA==', 'c2lnbmF0dXJl');
+        $second = new DecisionProof('cmV2aWV3', 'c2lnbmF0dXJl');
+        self::assertSame($progress, $client->snapshot('task-1', $first, $second)->progress);
+        $http->assertSentCount(1);
+        [[$read]] = $http->recorded()->all();
+        self::assertSame([$first->header()], $read->header('X-Hofmatic-Person-Proof'));
+        self::assertSame([$second->header()], $read->header('X-Hofmatic-Approvals-Proof'));
+        $this->expectException(Hofmatic\AI\Exceptions\ProtocolException::class);
+        $client->snapshot('task-1', $first, $second);
     }
 
     public function test_interactive_task_progress_and_steering_use_separate_proof_transports(): void

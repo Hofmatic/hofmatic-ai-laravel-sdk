@@ -14,9 +14,15 @@
         "ext-ctype": "*",
         "illuminate/console": "^13.0",
         "illuminate/contracts": "^13.0",
+        "illuminate/database": "^13.0",
         "illuminate/http": "^13.0",
         "illuminate/support": "^13.0",
+        "illuminate/validation": "^13.0",
         "psr/http-message": "^1.0 || ^2.0"
+    },
+    "suggest": {
+        "phpoffice/phpspreadsheet": "Read uploaded XLSX workbooks in interactive Laravel chat.",
+        "ext-sodium": "Sign personal decisions on an interactive connection."
     },
     "require-dev": {
         "laravel/framework": "^13.0",

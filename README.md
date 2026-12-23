@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><code>v1.0.0</code></a> &nbsp; <code>PHP ^8.4</code> &nbsp; <code>Laravel 13</code> &nbsp; <code>API v1</code> &nbsp; <a href="LICENSE"><code>MIT</code></a>
+  <a href="CHANGELOG.md"><code>v1.1.0</code></a> &nbsp; <code>PHP ^8.4</code> &nbsp; <code>Laravel 13</code> &nbsp; <code>API v1</code> &nbsp; <a href="LICENSE"><code>MIT</code></a>
 </p>
 
 ## Installatie
@@ -104,7 +104,7 @@ Voor een herhaling gebruik je exact dezelfde invoer en sleutel. Kies voor een ni
 
 ## Handleiding
 
-De dertien hoofdstukken hieronder horen bij deze versie van de SDK. Je kunt ook direct naar de [methoden](#methoden) of het [testvoorbeeld](#testen) gaan.
+Je kunt direct naar de [methoden](#methoden) of het [testvoorbeeld](#testen) gaan. Het hoofdstuk over Eloquent beschrijft de volgende SDK-versie en is nog niet beschikbaar in 1.0.0.
 
 | Ik wil… | Lees verder |
 | --- | --- |
@@ -113,11 +113,13 @@ De dertien hoofdstukken hieronder horen bij deze versie van de SDK. Je kunt ook 
 | Een taak starten, volgen, hervatten of annuleren | [Opdrachten en resultaten](docs/opdrachten.md) |
 | Een vervolgvraag stellen of een profiel instellen | [Gesprekken en agents](docs/gesprekken.md) |
 | Een antwoord met vaste velden ontvangen | [Gestructureerde uitvoer](docs/uitvoer.md) |
+| Een chatpagina of zijpaneel toevoegen met Laravel Auth en afzonderlijke saldorechten | [Chat in je applicatie](docs/chat.md) |
 | Een tussenvraag tonen en de opdracht bijsturen | [Interactieve taken](docs/interactie.md) |
 | Voortgang verwerken met Laravel-events | [Events en achtergrondtaken](docs/events.md) |
 | Een medewerker laten beslissen en toegang intrekken | [Goedkeuringen en rechten](docs/goedkeuringen.md) |
 | Een document meesturen of een bestand downloaden | [Documenten en bestanden](docs/documenten.md) |
 | Een eigen leestool door een worker laten uitvoeren | [Tools en workers](docs/tools.md) · [Voorbeeldtool](examples/FixtureLookup.php) |
+| Projecten zoeken en bewerken met Laravel Policies en persoonlijke goedkeuring | [Eloquent-modellen en acties](docs/modellen.md) |
 | Tijdelijke fouten opvangen en testantwoorden gebruiken | [Foutafhandeling](docs/fouten.md) · [Testen](docs/testen.md) |
 
 ## Methoden

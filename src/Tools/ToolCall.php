@@ -6,6 +6,7 @@ namespace Hofmatic\AI\Tools;
 
 use DateTimeImmutable;
 use Hofmatic\AI\Data\Fields;
+use Hofmatic\AI\Exceptions\ProtocolException;
 
 final readonly class ToolCall
 {
@@ -20,6 +21,7 @@ final readonly class ToolCall
         public array $arguments,
         public DateTimeImmutable $expiresAt,
         public ?string $conversationId = null,
+        public bool $publicRead = false,
     ) {}
 
     public static function fromArray(array $data): self
@@ -27,6 +29,9 @@ final readonly class ToolCall
         $version = $data['version'] ?? null;
         if (is_int($version)) {
             $data['version'] = (string) $version;
+        }
+        if (array_key_exists('public_read', $data) && ! is_bool($data['public_read'])) {
+            throw new ProtocolException('HofmaticAI returned an invalid public_read field.');
         }
 
         return new self(
@@ -40,6 +45,7 @@ final readonly class ToolCall
             Fields::array($data, 'arguments'),
             Fields::date($data, 'expires_at'),
             Fields::optionalText($data, 'conversation_id'),
+            $data['public_read'] ?? false,
         );
     }
 }

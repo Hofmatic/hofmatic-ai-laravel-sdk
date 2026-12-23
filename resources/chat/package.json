@@ -1,0 +1,10 @@
+{
+  "name": "@hofmatic/ai-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./index.tsx",
+  "scripts": { "build": "node build.mjs" },
+  "peerDependencies": { "react": "^18.2 || ^19" },
+  "devDependencies": { "esbuild": "0.28.2", "react": "19.2.8", "react-dom": "19.2.8" }
+}
