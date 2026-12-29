@@ -126,6 +126,23 @@ final class ChatTest extends TestCase
         $this->call();
     }
 
+    public function test_interactive_chat_explains_required_registration_without_sending_the_question(): void
+    {
+        $this->user->decide = true;
+        $this->user->upload = true;
+        $request = Request::create('https://app.test/hofmatic-ai/command', 'POST', [
+            'action' => 'send', 'message' => 'Lokale vraag', 'request_id' => (string) Str::uuid(),
+        ]);
+        $request->headers->set('Accept', 'application/json');
+        $this->app->instance('request', $request);
+        $response = $this->app['router']->dispatch($request);
+        self::assertSame(428, $response->getStatusCode());
+        self::assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        self::assertStringContainsString('php artisan hofmatic-ai:setup', $response->getData(true)['message']);
+        self::assertStringNotContainsString('not-in-the-browser', $response->getContent());
+        $this->http->assertNothingSent();
+    }
+
     public function test_host_decisions_require_a_current_permission_and_the_exact_revision(): void
     {
         $driver = new class implements ChatDriver {
@@ -291,6 +308,45 @@ final class ChatTest extends TestCase
         self::assertSame('queued', $this->call($accept)['thread']['status']);
         self::assertSame(409, $this->call($accept));
         self::assertSame(1, $change->calls);
+    }
+
+    public function test_managed_chat_can_resume_the_same_conversation_after_primary_key_rotation(): void
+    {
+        config(['database.default' => 'test', 'database.connections.test' => ['driver' => 'sqlite', 'database' => ':memory:']]);
+        $this->app->register(Illuminate\Database\DatabaseServiceProvider::class)->boot();
+        (require __DIR__.'/../database/migrations/2026_12_26_000000_create_hofmatic_ai_registrations_table.php')->up();
+        $registration = strtolower((string) Str::ulid());
+        $task = null;
+        $this->http->fake(function ($request) use (&$task, $registration) {
+            self::assertSame(['Bearer '.config('hofmatic-ai.key')], $request->header('Authorization'));
+            if (str_ends_with($request->url(), '/context')) {
+                return Factory::response(['data' => ['instance_id' => 'instance', 'environment' => 'test', 'connection_id' => 'connection']]);
+            }
+            if (str_ends_with($request->url(), '/worker-registrations')) {
+                return Factory::response(['data' => ['id' => $registration, 'status' => 'active',
+                    'fingerprint' => hash('sha256', base64_decode($request['public_key'])), 'issuer' => 'issuer', 'organization_ref' => 'org']]);
+            }
+            if (str_ends_with($request->url(), '/tasks')) {
+                $task = ['id' => 'remote', 'reference' => $request['reference'], 'subject_ref' => $request['subject_ref'],
+                    'conversation_id' => 'thread', 'created_at' => now()->toAtomString(), 'updated_at' => now()->toAtomString()];
+
+                return Factory::response(['data' => $task + ['status' => 'paused_budget', 'actions' => ['resume']]]);
+            }
+            self::assertStringEndsWith('/tasks/remote/resume', $request->url());
+
+            return Factory::response(['data' => $task + ['status' => 'queued']]);
+        });
+        app(Hofmatic\AI\Registration\RegistrationManager::class)->setup();
+        $thread = $this->call(['action' => 'send', 'request_id' => (string) Str::uuid(), 'message' => 'Hallo'])['thread'];
+        config(['hofmatic-ai.key' => 'rotated']);
+        $this->app->forgetInstance(Hofmatic\AI\Client::class);
+        $this->app->forgetInstance(Hofmatic\AI\Registration\RegistrationManager::class);
+        self::assertSame(428, $this->call(['action' => 'open', 'id' => $thread['id']]));
+        app(Hofmatic\AI\Registration\RegistrationManager::class)->setup();
+        $resumed = $this->call(['action' => 'resume', 'id' => $thread['id'], 'revision' => $thread['revision'],
+            'request_id' => (string) Str::uuid()])['thread'];
+        self::assertSame('queued', $resumed['status']);
+        self::assertSame($thread['messages'], $resumed['messages']);
     }
 
     public function test_task_actions_follow_the_current_task_and_revision(): void

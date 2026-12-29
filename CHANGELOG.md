@@ -1,5 +1,11 @@
 # HofmaticAI Laravel SDK
 
+## 1.2.0 · 29 december 2026
+
+- Registreer een Laravel-toepassing met `php artisan migrate` en `php artisan hofmatic-ai:setup`. Na eenmalige goedkeuring in het klantenpaneel vernieuwt de SDK zelf de tijdelijke toegang voor de worker.
+- De SDK bewaart de privésleutel, identiteit en tijdelijke toegang versleuteld in de eigen database. Bij vervanging van de primaire API-sleutel op dezelfde koppeling behoud je na de setup de geregistreerde identiteit en de gesprekken.
+- Bestaande handmatig geconfigureerde workers blijven ondersteund. Zie [registratie en herstel](docs/configuratie.md#de-worker-en-persoonlijke-besluiten-registreren).
+
 ## 1.1.0 · 24 december 2026
 
 - De standaardchat ontdekt geregistreerde leestools, modelacties en voorstellen. Persoonlijke besluiten, workerafhandeling, bijlagen en bijsturen werken via de SDK. Zie [verbinding en rechten](docs/chat.md).

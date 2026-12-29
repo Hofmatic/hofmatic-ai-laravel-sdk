@@ -59,9 +59,12 @@ async function post(host: HTMLElement, fields: Fields, files: File[] = [], signa
     files.forEach(file => body.append('files[]', file));
     const response = await fetch(host.dataset.endpoint!, {method: 'POST', credentials: 'same-origin', signal,
         headers: {Accept: 'application/json', 'X-CSRF-TOKEN': host.dataset.csrf!}, body});
+    if (response.status === 428) throw new RegistrationRequired((await response.json()).message);
     if (!response.ok) throw response.status;
     return response.json();
 }
+
+class RegistrationRequired extends Error {}
 
 function Decision({ decision, busy, onDecide }: {decision: Review; busy: boolean; onDecide: (id: string, selection: string[]) => void}) {
     const [selected, set] = useState<string[]>([]);
@@ -144,7 +147,7 @@ function Chat({ host }: {host: HTMLElement}) {
             const status = Number(err);
             if ([401,403,419].includes(status)) { update(null); showBalance(null); clearDraft(); }
             if (status === 404 || status === 410) update(prev => prev && {...prev,thread:null});
-            problem(errors[status] || 'De verbinding is onderbroken. Probeer het opnieuw.');
+            problem(err instanceof RegistrationRequired ? err.message : errors[status] || 'De verbinding is onderbroken. Probeer het opnieuw.');
         } finally {
             if (request.signal.aborted) return;
             inFlight.current = null; setBusy(false); setPending('');

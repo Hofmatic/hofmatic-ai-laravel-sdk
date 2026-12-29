@@ -11,9 +11,11 @@ use Hofmatic\AI\Chat\ChatDriver;
 use Illuminate\Support\Facades\Route;
 use Hofmatic\AI\Console\CheckConnection;
 use Hofmatic\AI\Console\Discover;
+use Hofmatic\AI\Console\Setup;
 use Hofmatic\AI\Console\Work;
 use Hofmatic\AI\Events\EventFeed;
 use Hofmatic\AI\Models\ModelRegistry;
+use Hofmatic\AI\Registration\RegistrationManager;
 use Hofmatic\AI\Tools\ToolRegistry;
 use Hofmatic\AI\Tools\Worker;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -30,8 +32,9 @@ final class HofmaticAIServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__.'/../config/hofmatic-ai.php', 'hofmatic-ai');
         $this->app->bindIf(ChatDriver::class, ApiChat::class);
 
-        $this->app->singleton(Client::class, fn (Application $app) => $this->makeClient($app, 'key'));
-        $this->app->singleton(self::WORKER_CLIENT, fn (Application $app) => $this->makeClient($app, 'worker_key'));
+        $this->app->singleton(Client::class, fn (Application $app) => $this->makeClient($app));
+        $this->app->singleton(RegistrationManager::class);
+        $this->app->singleton(self::WORKER_CLIENT, fn (Application $app) => $this->makeClient($app, true));
         $this->app->singleton(EventFeed::class, fn (Application $app) => new EventFeed(
             $app->make(Client::class),
             $app->make(Dispatcher::class),
@@ -52,6 +55,7 @@ final class HofmaticAIServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'hofmatic-ai');
         if ($this->app['config']->get('hofmatic-ai.chat_enabled')) {
             if (! $this->app->routesAreCached()) {
@@ -71,23 +75,24 @@ final class HofmaticAIServiceProvider extends ServiceProvider
                 __DIR__.'/../database/migrations/create_hofmatic_ai_proposals_table.php.stub'
                     => database_path('migrations/2026_01_01_000000_create_hofmatic_ai_proposals_table.php'),
             ], 'hofmatic-ai-models');
-            $this->commands([CheckConnection::class, Work::class, Discover::class]);
+            $this->commands([CheckConnection::class, Work::class, Discover::class, Setup::class]);
         }
     }
 
-    private function makeClient(Application $app, string $keySetting): Client
+    private function makeClient(Application $app, bool $worker = false): Client
     {
         $config = $app['config']->get('hofmatic-ai');
 
         return new Client(
             $app->make(Factory::class),
             (string) $config['url'],
-            (string) $config[$keySetting],
+            $worker ? '' : (string) $config['key'],
             (bool) $config['allow_insecure_http'],
             (int) $config['connect_timeout'],
             (int) $config['timeout'],
             (int) $config['attempts'],
             (int) $config['maximum_retry_delay_ms'],
+            $worker ? $app->make(RegistrationManager::class)->workerToken(...) : null,
         );
     }
 }

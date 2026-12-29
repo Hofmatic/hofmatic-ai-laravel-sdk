@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><code>v1.1.0</code></a> &nbsp; <code>PHP ^8.4</code> &nbsp; <code>Laravel 13</code> &nbsp; <code>API v1</code> &nbsp; <a href="LICENSE"><code>MIT</code></a>
+  <a href="CHANGELOG.md"><code>v1.2.0</code></a> &nbsp; <code>PHP ^8.4</code> &nbsp; <code>Laravel 13</code> &nbsp; <code>API v1</code> &nbsp; <a href="LICENSE"><code>MIT</code></a>
 </p>
 
 ## Installatie
@@ -36,7 +36,7 @@ Laravel registreert de [serviceprovider](src/HofmaticAIServiceProvider.php) auto
 
 ### Je installatie verbinden
 
-Kopieer het installatieadres uit je HofmaticAI-abonnement in het Hofmatic klantenpaneel. Maak onder **API-koppelingen** een sleutel met `tasks:write`, `tasks:read` en `results:read` aan. De sleutel wordt één keer getoond.
+Kopieer het API-adres uit je HofmaticAI-abonnement in het klantenpaneel. Kies bij **API-sleutels → Toevoegen** het profiel **Basis** voor losse opdrachten of **Chat met eigen tools** voor de interactieve Laravel-chat. De sleutel wordt één keer getoond.
 
 Zet deze twee waarden op je server. Voor lokale ontwikkeling kun je je eigen `.env` gebruiken. Bewaar sleutels buiten je repository en je frontend.
 
@@ -52,6 +52,17 @@ php artisan hofmatic:check
 ```
 
 Zie je lokaal nog de oude instellingen? Voer dan `php artisan config:clear` uit en probeer het opnieuw.
+
+### Chat en eigen tools aansluiten
+
+Gebruik de primaire sleutel van **Chat met eigen tools**, PHP Sodium en een blijvende Laravel-`APP_KEY`. De [registratie](docs/configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) verbindt de worker met dezelfde toepassing.
+
+```shell
+php artisan migrate
+php artisan hofmatic-ai:setup
+```
+
+Laat een beheerder bij **API-sleutels** de lijst vernieuwen en de toepassingsnaam en 16 tekens van de herkenningscode vergelijken met de uitvoer op je server. Na goedkeuring voer je `php artisan hofmatic-ai:setup` opnieuw uit. De SDK bewaart de registratie versleuteld in de database en vernieuwt de workerautorisatie automatisch. Een losse tekstopdracht kan zonder registratie.
 
 ## Eerste opdracht
 
@@ -141,7 +152,7 @@ De [client](src/Client.php) is beschikbaar via dependency injection en de [Hofma
 
 [EventFeed](src/Events/EventFeed.php) leest gebeurtenissen met `poll()`. Met `dispatch()` geef je ze door aan Laravel. Bewaar per koppeling en taak het laatst verwerkte volgnummer. Gebruik `recover()` na een onderbreking.
 
-Voor eigen tools implementeer je [LocalTool](src/Tools/LocalTool.php) en registreer je de instantie bij [ToolRegistry](src/Tools/ToolRegistry.php). Stel voor de uitgaande worker een aparte `HOFMATIC_AI_WORKER_KEY` in. Eén aanroep verwerkt een begrensd aantal vrijgegeven opdrachten.
+Voor eigen tools implementeer je [LocalTool](src/Tools/LocalTool.php) en registreer je de instantie bij [ToolRegistry](src/Tools/ToolRegistry.php). Na de [registratie](docs/configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) verwerkt één aanroep een begrensd aantal vrijgegeven opdrachten.
 
 ```shell
 php artisan hofmatic:work --limit=10

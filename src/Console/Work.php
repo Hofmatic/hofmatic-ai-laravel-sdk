@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hofmatic\AI\Console;
 
+use Hofmatic\AI\Registration\RegistrationRequired;
 use Hofmatic\AI\Tools\Worker;
 use Illuminate\Console\Command;
 use Throwable;
@@ -25,6 +26,10 @@ final class Work extends Command
 
         try {
             $completed = $worker->runOnce($this->option('task'), $limit);
+        } catch (RegistrationRequired $error) {
+            $this->error($error->getMessage());
+
+            return self::FAILURE;
         } catch (Throwable) {
             $this->error('The HofmaticAI tool pass stopped. Review the connection and local tool before retrying.');
 

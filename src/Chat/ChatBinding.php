@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Hofmatic\AI\Chat;
 
+use Hofmatic\AI\Registration\RegistrationManager;
 use Hofmatic\AI\Tools\ToolCall;
 use Hofmatic\AI\Tools\ToolRegistry;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -20,7 +21,12 @@ final class ChatBinding
 
     private static function key(string $id): string
     {
-        return 'hofmatic:binding:'.hash('sha256', config('hofmatic-ai.connection_id').'|'.$id);
+        $registration = app(RegistrationManager::class);
+        $scope = $registration->managed()
+            ? json_encode([rtrim((string) config('hofmatic-ai.url'), '/'), $registration->identity()], JSON_THROW_ON_ERROR)
+            : config('hofmatic-ai.connection_id');
+
+        return 'hofmatic:binding:'.hash('sha256', $scope.'|'.$id);
     }
 
     public static function bind(Authenticatable $actor, ChatPermissions $access, array $thread): void

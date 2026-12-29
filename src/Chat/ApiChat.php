@@ -7,6 +7,7 @@ namespace Hofmatic\AI\Chat;
 use Hofmatic\AI\Client;
 use Hofmatic\AI\Data\Task;
 use Hofmatic\AI\Exceptions\ProtocolException;
+use Hofmatic\AI\Registration\RegistrationManager;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
@@ -22,9 +23,13 @@ final class ApiChat implements ChatDriver
         abort_unless($access->allows('chat') && $user->getAuthIdentifier() !== null, 403);
         abort_unless(in_array($command['action'], ['open', 'send', 'refresh', 'cancel', 'resume', 'steer', 'decide'], true), 422);
         abort_if(! empty($command['files']) && (! $access->allows('upload') || ! $access->allows('decide')), 403);
+        $manager = app(RegistrationManager::class);
+        $scope = $manager->managed()
+            ? [rtrim((string) config('hofmatic-ai.url'), '/'), $manager->identity(), config('hofmatic-ai.chat_guard')]
+            : [config('hofmatic-ai.url'), config('hofmatic-ai.key'), config('hofmatic-ai.chat_guard'),
+                config('hofmatic-ai.connection_id'), config('hofmatic-ai.organization_ref')];
         $key = 'hofmatic:chat:'.hash('sha256', json_encode([
-            config('hofmatic-ai.url'), config('hofmatic-ai.key'), config('hofmatic-ai.chat_guard'),
-            config('hofmatic-ai.connection_id'), config('hofmatic-ai.organization_ref'),
+            ...$scope,
             $user::class, $user->getAuthIdentifier(), $access->workspace(),
         ], JSON_THROW_ON_ERROR));
 

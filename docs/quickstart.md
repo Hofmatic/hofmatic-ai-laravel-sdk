@@ -16,7 +16,7 @@ composer require hofmatic/ai-laravel
 
 ## Je API-sleutel instellen
 
-Open je HofmaticAI-abonnement in het Hofmatic klantenpaneel. Kopieer het installatieadres en maak onder API-koppelingen een sleutel met `tasks:write`, `tasks:read` en `results:read`. Stel beide waarden in op de server of in je lokale `.env`. De SDK voegt `/api/v1` en de autorisatieheader toe.
+Open je HofmaticAI-abonnement in het klantenpaneel. Kopieer het API-adres en maak bij **API-sleutels → Toevoegen** een sleutel met het profiel **Basis**. Dit geeft `tasks:write`, `tasks:read` en `results:read`. Wil je ook de [interactieve chat](chat.md) gebruiken? Kies dan **Chat met eigen tools**. Stel het adres en de sleutel in op de server of in je lokale `.env`. De SDK voegt `/api/v1` en de autorisatieheader toe.
 
 ```dotenv
 HOFMATIC_AI_URL=https://voorbeeld.hofmaticapp.com
@@ -32,6 +32,8 @@ Voer dit commando uit en controleer de omgeving en de drie rechten in de uitvoer
 ```shell
 php artisan hofmatic:check
 ```
+
+Voor eigen tools en persoonlijke besluiten volg je ook de [registratie](configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) met `php artisan migrate` en `php artisan hofmatic-ai:setup`.
 
 > De volgende stap start één modelopdracht en kan AI-tegoed verbruiken.
 

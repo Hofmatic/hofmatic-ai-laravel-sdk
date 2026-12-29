@@ -52,7 +52,7 @@ Op een toetsenbord met muis verstuurt Enter het bericht en begint Shift+Enter ee
 ## Gegevens en rechten
 
 - `ApiChat` start taken via de API en koppelt vervolgvragen aan dezelfde API-conversatie. De API bepaalt welke eerdere informatie nog beschikbaar is. De SDK haalt het saldo alleen op als de gebruiker erom vraagt en beide rechten heeft.
-- De standaarddriver bewaart een versleutelde index en gesprekken in Laravel Cache, per verbinding, guard, gebruiker en scope. `chat_history_days` is standaard 30 dagen vanaf de laatste verwerking van het gesprek. Gebruik een blijvende cache met locks die alle applicatieservers delen. Cacheverlies of sleutelrotatie kan de lokale geschiedenis ontoegankelijk maken. De bewaartermijn van de API staat hier los van.
+- De standaarddriver bewaart een versleutelde index en gesprekken in Laravel Cache, per verbinding, guard, gebruiker en scope. `chat_history_days` is standaard 30 dagen vanaf de laatste verwerking van het gesprek. Gebruik een blijvende cache met locks die alle applicatieservers delen. Bij een databaseregistratie blijft de geschiedenis beschikbaar wanneer je de primaire API-sleutel op dezelfde koppeling vervangt en de setup herhaalt. Cacheverlies, een andere registratie of een gewijzigde Laravel-sleutel kan de lokale geschiedenis ontoegankelijk maken. De bewaartermijn van de API staat hier los van.
 - De browser stuurt lokale gespreks-ID's en een revisie mee. Laravel controleert de toegang bij elk verzoek. Herhalen van dezelfde verzending met dezelfde aanvraag-ID start geen extra taak. Berichten worden als tekst getoond.
 
 ## Automatisch beschikbare tools
@@ -61,7 +61,11 @@ De standaarddriver kijkt bij elke nieuwe vraag welke tools en modellen de applic
 
 ### De verbinding eenmalig instellen
 
-Gebruik de gegevens van de **bestaande** koppeling met persoonlijke besluiten. Stel op de server de volgende configuratie in.
+Stel `HOFMATIC_AI_URL` en `HOFMATIC_AI_KEY` op de server in. Volg de [registratiestappen](configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) met `php artisan migrate` en `php artisan hofmatic-ai:setup`. Na goedkeuring gebruikt de chat de identiteit uit de database en ondertekent Laravel de besluiten op de server.
+
+### Bestaande handmatige configuratie
+
+Zolang je geen databaseregistratie gebruikt, blijven deze instellingen bruikbaar.
 
 | Instelling | Functie |
 |---|---|

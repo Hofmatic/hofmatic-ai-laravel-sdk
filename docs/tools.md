@@ -154,7 +154,7 @@ $request = new \Hofmatic\AI\Data\TaskRequest(
 
 ## De lokale worker starten
 
-Stel HOFMATIC_AI_WORKER_KEY in voor de worker. Gebruik voor de worker tool-calls:read, tool-calls:claim en tool-calls:complete. Voeg alleen indien nodig documentrechten toe. Start na goedkeuring een ophaalronde voor de betreffende taak. Vervang het voorbeeld-ID. Gebruik voor volgende rondes een achtergrondproces of de Laravel-scheduler.
+[Registreer de toepassing](configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) en laat de herkenningscode controleren. De worker gebruikt automatisch een tijdelijke autorisatie voor `tool-calls:read`, `tool-calls:claim` en `tool-calls:complete`. Kies alleen indien nodig documentrechten. Start na goedkeuring een ophaalronde voor de betreffende taak. Vervang het voorbeeld-ID. Gebruik voor volgende rondes een achtergrondproces of de Laravel-scheduler.
 
 ```shell
 php artisan hofmatic:work --task=VUL_HET_TAAK_ID_IN

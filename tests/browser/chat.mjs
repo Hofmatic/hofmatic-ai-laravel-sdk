@@ -21,6 +21,7 @@ try {
         const upload = mode === 'sidebar';
         const state = { history, thread: null, permissions: {balance: width > 800, decide: review || upload, upload} };
         let sent = 0;
+        let needsSetup = mode === 'page' && width === 1300;
         await page.setRequestInterception(true);
         page.on('request', async req => {
             const path = new URL(req.url()).pathname;
@@ -31,6 +32,11 @@ try {
             const data = await req.fetchPostData();
             const action = data.match(/name="action"\r?\n\r?\n(\w+)/)?.[1];
             assert.equal(req.headers()['x-csrf-token'],'test');
+            if (action === 'open' && needsSetup) {
+                needsSetup = false;
+                return req.respond({status:428,contentType:'application/json',
+                    body:JSON.stringify({message:'Vraag de beheerder php artisan hofmatic-ai:setup uit te voeren.'})});
+            }
             if (action === 'send') {
                 sent++;
                 state.thread = { ...history[0], messages:[{role:'user',text:'Wat staat er op de planning?'}], status:'queued',actions:['cancel'],revision:1 };
@@ -62,6 +68,11 @@ try {
             return req.respond({contentType:'application/json',body:JSON.stringify(action === 'balance'?{percentage:75,tokens:12}:state)});
         });
         await page.goto('https://chat.test/');
+        if (mode === 'page' && width === 1300) {
+            await page.waitForSelector('[role=alert] button');
+            assert.match(await page.$eval('[role=alert]', el => el.textContent), /hofmatic-ai:setup/);
+            await page.click('[role=alert] button');
+        }
         if (['sidebar','floating'].includes(mode)) await page.click('.hfc-launch');
         await page.waitForSelector('textarea:enabled');
         assert.equal(await page.$('[aria-label="AI-tegoed"]') !== null, width > 800);

@@ -9,6 +9,7 @@ use Hofmatic\AI\Data\ApprovalRequest;
 use Hofmatic\AI\Data\DecisionProof;
 use Hofmatic\AI\Data\Task;
 use Hofmatic\AI\Data\TaskSnapshot;
+use Hofmatic\AI\Registration\RegistrationManager;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -22,9 +23,7 @@ final readonly class PersonalChannel
     {
         $claims = ['purpose' => $purpose, 'reviewer_ref' => (string) $actor->getAuthIdentifier(),
             'expires_at' => now()->addMinutes(2)->timestamp, 'target' => $target];
-        foreach (['issuer', 'instance_id', 'environment', 'connection_id', 'organization_ref'] as $name) {
-            $claims[$name] = (string) config('hofmatic-ai.'.$name);
-        }
+        $claims += app(RegistrationManager::class)->identity();
         $payload = json_encode($claims + $extras, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (strlen($payload) > 4096) {
             throw ValidationException::withMessages(['message' => 'Kort je bericht in of stuur de bijlagen in kleinere groepen.']);
@@ -35,7 +34,7 @@ final readonly class PersonalChannel
 
     public static function proof(Authenticatable $actor, string $purpose, string $target, array $extras = []): DecisionProof
     {
-        $key = base64_decode((string) config('hofmatic-ai.approval_private_key'), true);
+        $key = base64_decode(app(RegistrationManager::class)->privateKey(), true);
         abort_unless(is_string($key) && strlen($key) === SODIUM_CRYPTO_SIGN_SECRETKEYBYTES, 503);
         try {
             $payload = self::payload($actor, $purpose, $target, $extras);

@@ -96,7 +96,7 @@ public function boot(ModelRegistry $models): void
 
 ## De leestools aan een opdracht toevoegen
 
-Registreer de definities eenmalig per versie met `toolsets:write`. Gebruik de ontvangen `id` als `toolsetId` en de toegestane namen als `tools` in `TaskRequest`. De taak heeft `toolsets:read` nodig. Koppel de opdracht aan de lokale gebruiker voordat de worker begint. Volg Tools en workers en Goedkeuringen voor de aparte workersleutel en het persoonlijke besluit.
+Registreer de definities eenmalig per versie met `toolsets:write`. Gebruik de ontvangen `id` als `toolsetId` en de toegestane namen als `tools` in `TaskRequest`. De taak heeft `toolsets:read` nodig. Koppel de opdracht aan de lokale gebruiker voordat de worker begint. Volg de [registratiestappen](configuratie.md#de-worker-en-persoonlijke-besluiten-registreren) voor de worker en [Goedkeuringen](goedkeuringen.md) voor het persoonlijke besluit.
 
 ```php
 $models = app(\Hofmatic\AI\Models\ModelRegistry::class);

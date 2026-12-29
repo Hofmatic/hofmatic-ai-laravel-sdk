@@ -38,6 +38,7 @@ final class Client
         private readonly int $timeout = 12,
         private readonly int $attempts = 2,
         private readonly int $maximumRetryDelayMs = 1500,
+        private readonly ?Closure $resolveWorkerToken = null,
     ) {
         if ($connectTimeout < 1 || $timeout < $connectTimeout || $attempts < 1 || $attempts > 5
             || $maximumRetryDelayMs < 0 || $maximumRetryDelayMs > 30000) {
@@ -48,6 +49,21 @@ final class Client
     public function get(string $path, array $query = []): array
     {
         return $this->getPage($path, $query)['data'];
+    }
+
+    public function matches(string $origin, #[SensitiveParameter] string $key): bool
+    {
+        return rtrim($this->origin, '/') === rtrim($origin, '/') && hash_equals($this->key, $key);
+    }
+
+    /** A signed nonce is consumed once, even if the response never reaches us. */
+    public function registerWorker(#[SensitiveParameter] array $input, ?string $registrationId = null): array
+    {
+        $path = 'worker-registrations'.($registrationId === null ? '' : '/'.self::segment($registrationId).'/token');
+        $url = $this->url($path);
+        $response = $this->send(fn (PendingRequest $request) => $request->post($url, $input), retry: false);
+
+        return $this->envelope($response)['data'];
     }
 
     /** Read one prepared source with the worker key while this tool call is claimed. */
@@ -354,18 +370,18 @@ final class Client
         bool $retry = true,
         #[SensitiveParameter] ?DecisionProof $proof = null,
     ): Response {
-        if (! preg_match('/\A[\x21-\x7e]+\z/', $this->key)) {
-            throw new InvalidArgumentException('A valid HofmaticAI API key must be configured.');
-        }
-
         if ($idempotencyKey !== null && ! preg_match('/\A[\x21-\x7e]{8,255}\z/', $idempotencyKey)) {
             throw new InvalidArgumentException('HofmaticAI mutations require a valid idempotency key.');
         }
 
         $attempts = $retry ? $this->attempts : 1;
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            $token = $this->resolveWorkerToken ? ($this->resolveWorkerToken)() : $this->key;
+            if (! preg_match('/\A[\x21-\x7e]+\z/', $token)) {
+                throw new InvalidArgumentException('A valid HofmaticAI API key must be configured.');
+            }
             $request = $this->http->acceptJson()
-                ->withToken($this->key)
+                ->withToken($token)
                 ->connectTimeout($this->connectTimeout)
                 ->timeout($this->timeout)
                 ->withoutRedirecting();

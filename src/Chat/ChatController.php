@@ -8,6 +8,7 @@ use Hofmatic\AI\Client;
 use Hofmatic\AI\Exceptions\ApiException;
 use Hofmatic\AI\Exceptions\ProtocolException;
 use Hofmatic\AI\Exceptions\TransportException;
+use Hofmatic\AI\Registration\RegistrationRequired;
 use Hofmatic\AI\Tools\ToolRejected;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
@@ -80,6 +81,8 @@ final class ChatController
                     'decide' => $access->allows('decide') && ($data['permissions']['decide'] ?? true),
                 ];
             }
+        } catch (RegistrationRequired $error) {
+            return response()->json(['message' => $error->getMessage()], 428)->header('Cache-Control', 'private, no-store');
         } catch (ToolRejected) {
             return response()->json(['message' => 'Het voorstel is niet meer geldig.'], 409);
         } catch (LockTimeoutException) {

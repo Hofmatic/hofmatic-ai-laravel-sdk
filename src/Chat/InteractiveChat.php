@@ -10,6 +10,7 @@ use Hofmatic\AI\Data\Task;
 use Hofmatic\AI\Data\TaskRequest;
 use Hofmatic\AI\Data\TaskSnapshot;
 use Hofmatic\AI\Models\ModelRegistry;
+use Hofmatic\AI\Registration\RegistrationManager;
 use Hofmatic\AI\Tools\ToolRegistry;
 use Hofmatic\AI\Tools\Worker;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -43,17 +44,14 @@ final readonly class InteractiveChat
 
             return $this->client->startTask(new TaskRequest($key, $message, $thread['subject'], $thread['conversation']), $key);
         }
-        foreach (['organization_ref', 'issuer', 'instance_id', 'environment', 'connection_id', 'approval_private_key'] as $setting) {
-            abort_unless(filled(config('hofmatic-ai.'.$setting)), 503, 'De persoonlijke HofmaticAI-koppeling is niet ingesteld.');
-        }
-        abort_if($reads && blank(config('hofmatic-ai.worker_key')), 503, 'Stel de HofmaticAI-worker in.');
+        $identity = app(RegistrationManager::class)->requireInteractive((bool) $reads);
         $instructions = 'Beantwoord de gebruiker in diens taal. '.$this->models->proposalInstructions($thread['models']);
         if ($actions) {
             $instructions .= "\nOffer one local action using propose with proposal.tool and proposal.arguments. Only the user can authorize execution. Actions: "
                 .json_encode($actions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
-        $scope = hash('sha256', json_encode([config('hofmatic-ai.url'), config('hofmatic-ai.connection_id'),
-            config('hofmatic-ai.organization_ref'), $access->workspace()], JSON_THROW_ON_ERROR));
+        $scope = hash('sha256', json_encode([config('hofmatic-ai.url'), $identity['connection_id'],
+            $identity['organization_ref'], $access->workspace()], JSON_THROW_ON_ERROR));
         [$agent, $set, $version] = $this->channel->register($scope, ['name' => config('hofmatic-ai.chat_name'),
             'instructions' => $instructions, 'tools' => array_keys($reads)], $reads, config('hofmatic-ai.chat_name'));
         $thread['source'] = ['module_ref' => 'chat-'.$thread['id'], 'source_ref' => $thread['subject'], 'source_version' => $version];
@@ -64,7 +62,7 @@ final readonly class InteractiveChat
 
         return $this->client->startTask(new TaskRequest($key, $instruction, $thread['subject'], $thread['conversation'],
             agentId: $agent, toolsetId: $set, tools: array_keys($reads), context: [
-                'interactive' => true, 'organization_ref' => (string) config('hofmatic-ai.organization_ref'),
+                'interactive' => true, 'organization_ref' => $identity['organization_ref'],
                 'reviewer_ref' => (string) $actor->getAuthIdentifier(), ...$thread['source'],
                 'source_label' => config('hofmatic-ai.chat_name'),
             ]), $key);
