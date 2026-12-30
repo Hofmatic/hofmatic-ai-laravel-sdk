@@ -16,6 +16,18 @@ Zie het [voorbeeld van de registratie](../tests/ToolDefinitionDiscoveryTest.php)
 
 Voor een eigen chat met dergelijke tools beschrijft [Chat in je applicatie](chat.md) hoe je de bestaande worker en goedkeuringsroute aansluit.
 
+## Paginering
+
+Vanaf SDK 1.3 kun je bij een leestool aangeven welke invoervelden de volgende pagina bepalen. Voeg bijvoorbeeld dit argument toe aan `new ToolDefinition(...)` als het invoerschema de gehele getallen `page.start` en `page.size` bevat.
+
+```php
+pagination: ['offset' => ['page', 'start'], 'limit' => ['page', 'size']],
+```
+
+Het pad naar `offset` is verplicht. Laat `limit` weg bij een vaste paginagrootte. Elk pad bestaat uit één tot drie veldnamen. De worker blijft verantwoordelijk voor toegangscontrole, filters en de uitvoering van elke lezing. Laat `pagination` weg als de server dit veld nog niet ondersteunt.
+
+Zie het [volledige registratievoorbeeld](../tests/ToolDefinitionPaginationTest.php).
+
 ## Meerdere openbare bronnen lezen
 
 Bij een installatie die openbaar onderzoek voor je koppeling heeft ingeschakeld, kan HofmaticAI zelf openbare pagina’s en pdf’s ophalen. Kies `context.public_web` bij het starten van een interactieve opdracht en geef de gebruikelijke persoonlijke goedkeuringsgegevens mee.

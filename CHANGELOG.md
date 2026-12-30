@@ -1,5 +1,9 @@
 # HofmaticAI Laravel SDK
 
+## 1.3.0 · 30 december 2026
+
+- Geef bij een leestool optioneel met `pagination` aan waar de startpositie en paginagrootte in de invoer staan. Bestaande registraties blijven ongewijzigd. Zie [paginering](docs/tools.md#paginering).
+
 ## 1.2.0 · 29 december 2026
 
 - Registreer een Laravel-toepassing met `php artisan migrate` en `php artisan hofmatic-ai:setup`. Na eenmalige goedkeuring in het klantenpaneel vernieuwt de SDK zelf de tijdelijke toegang voor de worker.

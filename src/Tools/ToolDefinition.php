@@ -18,6 +18,7 @@ final readonly class ToolDefinition
         public array $discovery = [],
         public array $outcome = [],
         public array $knowledge = [],
+        public array $pagination = [],
     ) {
         if (trim($name) === '' || trim($description) === '' || trim($version) === '' || trim($effect) === '') {
             throw new InvalidArgumentException('Local tools require a name, description, version and effect.');
@@ -48,6 +49,10 @@ final readonly class ToolDefinition
 
         if ($this->knowledge !== []) {
             $definition['knowledge'] = (object) $this->knowledge;
+        }
+
+        if ($this->pagination !== []) {
+            $definition['pagination'] = (object) $this->pagination;
         }
 
         return $definition;
